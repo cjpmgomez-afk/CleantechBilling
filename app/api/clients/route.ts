@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { currentPeriod, isoDay, periodDueDate } from "@/lib/ph";
 export async function GET() {
-  const clients = await prisma.client.findMany({ orderBy: { name: "asc" }, include: { plan: true } });
-  return NextResponse.json(clients);
+  const period = currentPeriod();
+  const clients = await prisma.client.findMany({
+    orderBy: { name: "asc" },
+    include: { plan: true, invoices: { where: { period }, select: { dueDate: true }, take: 1 } }
+  });
+  const due = periodDueDate(period);
+  return NextResponse.json(clients.map(({ invoices, ...c }) => ({
+    ...c,
+    installedDate: isoDay(c.installedAt),
+    dueDate: invoices[0] ? isoDay(invoices[0].dueDate) : due
+  })));
 }
 export async function POST(req: Request) {
   const b = await req.json();

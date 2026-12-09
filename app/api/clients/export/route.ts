@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 const XLSX = require("xlsx");
+export const dynamic = "force-dynamic"; // export needs live data; don't query DB at build time
 
 export async function GET() {
   const clients = await prisma.client.findMany({

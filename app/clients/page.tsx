@@ -58,9 +58,9 @@ export default function Clients() {
       </div>
     )}
     <div className="card overflow-auto"><table className="table">
-      <thead><tr><th>Name</th><th>Mobile</th><th>PPPoE</th><th>Speed</th><th>Fee</th><th>Status</th><th>Action</th></tr></thead>
+      <thead><tr><th>Name</th><th>Mobile</th><th>PPPoE</th><th>Speed</th><th>Fee</th><th>Install Date</th><th>Due Date</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>{rows.map((c: any) => <tr key={c.id}>
-        <td>{c.name}</td><td>{c.phone ?? "—"}</td><td>{c.pppoeProfile ?? "—"}</td><td>{c.speed ?? "—"}</td><td>₱{c.monthlyFee}</td><td><span className="badge">{c.status}</span></td>
+        <td>{c.name}</td><td>{c.phone ?? "—"}</td><td>{c.pppoeProfile ?? "—"}</td><td>{c.speed ?? "—"}</td><td>₱{c.monthlyFee}</td><td>{c.installedDate ?? "—"}</td><td>{c.dueDate ?? "—"}</td><td><span className="badge">{c.status}</span></td>
         <td className="whitespace-nowrap"><button className="badge" onClick={() => startEdit(c)}>Edit</button> <button className="badge" onClick={() => toggle(c)}>{c.status === "ACTIVE" ? "Disconnect" : "Activate"}</button> <button className="badge" onClick={() => del(c)}>Delete</button></td>
       </tr>)}</tbody>
     </table></div>
