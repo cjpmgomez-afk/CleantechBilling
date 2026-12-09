@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { currentPeriod } from "@/lib/ph";
 
 // PATCH /api/clients/[id] — edit client, toggle Active/Disconnected/Suspended
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
@@ -24,8 +25,24 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
   if (b.disconnectReason !== undefined && !b.status) data.disconnectReason = b.disconnectReason;
   if (b.notes !== undefined) data.notes = b.notes;
+  if (b.installedAt !== undefined) {
+    const d = b.installedAt ? new Date(b.installedAt) : null;
+    if (d && Number.isNaN(d.getTime())) return NextResponse.json({ error: "invalid installedAt" }, { status: 400 });
+    data.installedAt = d;
+  }
   const c = await prisma.client.update({ where: { id: params.id }, data });
-  return NextResponse.json(c);
+  // Due date lives on the current period's invoice — only update it if that invoice exists.
+  let invoiceUpdated = false;
+  if (b.dueDate !== undefined) {
+    const d = new Date(b.dueDate);
+    if (Number.isNaN(d.getTime())) return NextResponse.json({ error: "invalid dueDate" }, { status: 400 });
+    const inv = await prisma.invoice.findUnique({ where: { clientId_period: { clientId: params.id, period: currentPeriod() } } });
+    if (inv) {
+      await prisma.invoice.update({ where: { id: inv.id }, data: { dueDate: d } });
+      invoiceUpdated = true;
+    }
+  }
+  return NextResponse.json({ ...c, invoiceUpdated });
 }
 
 export async function DELETE(_: Request, { params }: { params: { id: string } }) {

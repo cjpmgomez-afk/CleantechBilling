@@ -11,7 +11,8 @@ export async function GET() {
   return NextResponse.json(clients.map(({ invoices, ...c }) => ({
     ...c,
     installedDate: isoDay(c.installedAt),
-    dueDate: invoices[0] ? isoDay(invoices[0].dueDate) : due
+    dueDate: invoices[0] ? isoDay(invoices[0].dueDate) : due,
+    hasInvoice: invoices.length > 0
   })));
 }
 export async function POST(req: Request) {

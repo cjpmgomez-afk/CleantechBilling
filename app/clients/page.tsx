@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-const empty = { name: "", phone: "", speed: "", monthlyFee: "", pppoeProfile: "", address: "" };
+const empty = { name: "", phone: "", speed: "", monthlyFee: "", pppoeProfile: "", address: "", installedAt: "", dueDate: "" };
 export default function Clients() {
   const [rows, setRows] = useState<any[]>([]);
   const [form, setForm] = useState(empty);
@@ -20,11 +20,14 @@ export default function Clients() {
   };
   const startEdit = (c: any) => {
     setEditing(c);
-    setEditForm({ name: c.name ?? "", phone: c.phone ?? "", speed: c.speed ?? "", monthlyFee: String(c.monthlyFee ?? ""), pppoeProfile: c.pppoeProfile ?? "", address: c.address ?? "" });
+    setEditForm({ name: c.name ?? "", phone: c.phone ?? "", speed: c.speed ?? "", monthlyFee: String(c.monthlyFee ?? ""), pppoeProfile: c.pppoeProfile ?? "", address: c.address ?? "", installedAt: c.installedDate ?? "", dueDate: c.dueDate ?? "" });
   };
   const saveEdit = async () => {
     if (!editing) return;
-    await fetch(`/api/clients/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...editForm, monthlyFee: Number(editForm.monthlyFee) }) });
+    await fetch(`/api/clients/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      ...editForm, monthlyFee: Number(editForm.monthlyFee), installedAt: editForm.installedAt || null,
+      ...(editForm.dueDate && editing.hasInvoice ? { dueDate: editForm.dueDate } : {})
+    }) });
     setEditing(null); load();
   };
   const imp = async (f: File) => {
@@ -53,8 +56,11 @@ export default function Clients() {
         <div className="grid md:grid-cols-4 gap-2">
           {(["name","phone","speed","monthlyFee","pppoeProfile","address"] as const).map(k =>
             <input key={k} className="input" placeholder={k} value={(editForm as any)[k]} onChange={e => setEditForm({ ...editForm, [k]: e.target.value })} />)}
+          <label className="text-xs">Install Date<input type="date" className="input mt-1" value={editForm.installedAt} onChange={e => setEditForm({ ...editForm, installedAt: e.target.value })} /></label>
+          <label className="text-xs">Due Date<input type="date" className="input mt-1" value={editForm.dueDate} disabled={!editing.hasInvoice} onChange={e => setEditForm({ ...editForm, dueDate: e.target.value })} /></label>
           <button className="btn" onClick={saveEdit}>Save</button>
         </div>
+        {!editing.hasInvoice && <p className="text-xs text-slate-500 mt-2">No invoice for this month yet — Due Date can only be changed after billing creates it (28th).</p>}
       </div>
     )}
     <div className="card overflow-auto"><table className="table">
