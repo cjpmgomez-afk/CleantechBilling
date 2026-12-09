@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { sendTestSms } from "@/app/settings/actions";
 export default function SmsTest() {
-  const [to, setTo] = useState("09291199933");
+  const [to, setTo] = useState("09279282207");
   const [msg, setMsg] = useState("");
   const [out, setOut] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

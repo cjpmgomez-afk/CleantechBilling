@@ -1,5 +1,5 @@
 # Cleantech ICT Solution Inc — Automated ISP Billing
-Contact: 09291199933 | Billing: end-of-month, due end-of-month | Payments: Cash/GCash/Maya (manual)
+Contact: 09279282207 | Billing: end-of-month, due end-of-month | Payments: Cash/GCash/Maya (manual)
 
 ## Quick start (local, needs Node 20)
 1. `cp .env.example .env` — fill DATABASE_URL (Neon free), CRON_SECRET, TEXTBEE_API_KEY, RESEND_API_KEY
@@ -9,7 +9,7 @@ Contact: 09291199933 | Billing: end-of-month, due end-of-month | Payments: Cash/
 
 ## Deploy to Vercel (free)
 1. Push `cleantech-billing/` to GitHub. Vercel → New Project → import.
-2. Env vars: DATABASE_URL, CRON_SECRET, ISP_NAME, ISP_CONTACT=09291199933, SMS_PROVIDER=textbee, TEXTBEE_API_KEY, RESEND_API_KEY, EMAIL_FROM.
+2. Env vars: DATABASE_URL, CRON_SECRET, ISP_NAME, ISP_CONTACT=09279282207, SMS_PROVIDER=textbee, TEXTBEE_API_KEY, RESEND_API_KEY, EMAIL_FROM.
 3. Build command: `prisma generate && prisma migrate deploy && next build` (or `prisma db push` for MVP).
 4. Crons auto-enabled via vercel.json: billing 28th, reminders daily. Manual run from Settings URLs.
 5. Free SMS (TextBee, 300/mo): spare Android + UNLI SIM → install TextBee app → textbee.dev API key → Vercel env. Upgrade later to smsgate self-host (unlimited) or Semaphore fallback.

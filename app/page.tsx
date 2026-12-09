@@ -47,7 +47,7 @@ export default async function Page() {
     </div>
     <div className="card mt-4 text-sm">
       <b>End-of-month flow:</b> 28th auto-generate invoices → 30th/31st auto SMS+email via TextBee (free) → staff records Cash/GCash/Maya in Payments → Net = Collected − Expenses.
-      Contact: {process.env.ISP_CONTACT ?? "09291199933"}
+      Contact: {process.env.ISP_CONTACT ?? "09279282207"}
     </div>
   </div>);
 }
