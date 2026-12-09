@@ -6,6 +6,7 @@ export default function Clients() {
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState<any>(null);
   const [editForm, setEditForm] = useState(empty);
+  const [inline, setInline] = useState<{ id: string; value: string } | null>(null);
   const load = () => fetch("/api/clients").then(r => r.json()).then(setRows);
   useEffect(() => { load(); }, []);
   const add = async () => {
@@ -35,6 +36,11 @@ export default function Clients() {
     const r = await fetch("/api/import", { method: "POST", body: fd }).then(r => r.json());
     alert(`Added ${r.added}, skipped ${r.skipped}. Missing contact: ${r.missingContact?.slice(0,5).join(", ")}`);
     load();
+  };
+  const saveInline = async () => {
+    if (!inline) return;
+    await fetch(`/api/clients/${inline.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pppoeProfile: inline.value || null }) });
+    setInline(null); load();
   };
   const del = async (c: any) => {
     if (!confirm(`Delete ${c.name} permanently? This removes their invoices, payments and notification history.`)) return;
@@ -66,10 +72,18 @@ export default function Clients() {
     <div className="card overflow-auto"><table className="table">
       <thead><tr><th>Name</th><th>Mobile</th><th>PPPoE</th><th>Speed</th><th>Fee</th><th>Install Date</th><th>Due Date</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>{rows.map((c: any) => <tr key={c.id}>
-        <td>{c.name}</td><td>{c.phone ?? "—"}</td><td>{c.pppoeProfile ?? "—"}</td><td>{c.speed ?? "—"}</td><td>₱{c.monthlyFee}</td><td>{c.installedDate ?? "—"}</td><td>{c.dueDate ?? "—"}</td><td><span className="badge">{c.status}</span></td>
+        <td>{c.name}</td><td>{c.phone ?? "—"}</td><td className="cursor-pointer" title="Click to edit" onClick={() => !inline && setInline({ id: c.id, value: c.pppoeProfile ?? "" })}>
+          {inline && inline.id === c.id ? (
+            <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+              <input autoFocus className="input w-36" value={inline.value} onChange={e => setInline({ ...inline, value: e.target.value })} onKeyDown={e => { if (e.key === "Enter") saveInline(); if (e.key === "Escape") setInline(null); }} />
+              <button className="badge" onClick={saveInline}>Save</button>
+              <button className="badge" onClick={() => setInline(null)}>Cancel</button>
+            </div>
+          ) : (c.pppoeProfile ?? "—")}
+        </td><td>{c.speed ?? "—"}</td><td>₱{c.monthlyFee}</td><td>{c.installedDate ?? "—"}</td><td>{c.dueDate ?? "—"}</td><td><span className="badge">{c.status}</span></td>
         <td className="whitespace-nowrap"><button className="badge" onClick={() => startEdit(c)}>Edit</button> <button className="badge" onClick={() => toggle(c)}>{c.status === "ACTIVE" ? "Disconnect" : "Activate"}</button> <button className="badge" onClick={() => del(c)}>Delete</button></td>
       </tr>)}</tbody>
     </table></div>
-    <p className="text-xs text-slate-500 mt-2">Tip: add Mobile (+639xx) to enable free SMS. Disconnected clients are auto-skipped in billing.</p>
+    <p className="text-xs text-slate-500 mt-2">Tip: click a PPPoE cell to edit it directly. Add Mobile (+639xx) to enable free SMS. Disconnected clients are auto-skipped in billing.</p>
   </div>);
 }
