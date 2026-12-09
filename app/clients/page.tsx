@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-const empty = { name: "", phone: "", speed: "", monthlyFee: "", pppoeProfile: "", address: "", installedAt: "", dueDate: "" };
+const empty = { name: "", phone: "", speed: "", monthlyFee: "", pppoeProfile: "", installedAt: "", dueDate: "" };
 export default function Clients() {
   const [rows, setRows] = useState<any[]>([]);
   const [form, setForm] = useState(empty);
@@ -21,13 +21,13 @@ export default function Clients() {
   };
   const startEdit = (c: any) => {
     setEditing(c);
-    setEditForm({ name: c.name ?? "", phone: c.phone ?? "", speed: c.speed ?? "", monthlyFee: String(c.monthlyFee ?? ""), pppoeProfile: c.pppoeProfile ?? "", address: c.address ?? "", installedAt: c.installedDate ?? "", dueDate: c.dueDate ?? "" });
+    setEditForm({ name: c.name ?? "", phone: c.phone ?? "", speed: c.speed ?? "", monthlyFee: String(c.monthlyFee ?? ""), pppoeProfile: c.pppoeProfile ?? "", installedAt: c.installedDate ?? "", dueDate: c.dueDate ?? "" });
   };
   const saveEdit = async () => {
     if (!editing) return;
     await fetch(`/api/clients/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
       ...editForm, monthlyFee: Number(editForm.monthlyFee), installedAt: editForm.installedAt || null,
-      ...(editForm.dueDate && editing.hasInvoice ? { dueDate: editForm.dueDate } : {})
+      ...(editForm.dueDate ? { dueDate: editForm.dueDate } : {})
     }) });
     setEditing(null); load();
   };
@@ -50,7 +50,7 @@ export default function Clients() {
   return (<div>
     <h1 className="text-xl font-bold mb-3">Clients (add anytime)</h1>
     <div className="card mb-3 grid md:grid-cols-4 gap-2">
-      {(["name","phone","speed","monthlyFee","pppoeProfile","address"] as const).map(k =>
+      {(["name","phone","speed","monthlyFee","pppoeProfile"] as const).map(k =>
         <input key={k} className="input" placeholder={k} value={(form as any)[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} />)}
       <button className="btn" onClick={add}>+ Add Customer</button>
       <label className="btn text-center cursor-pointer">Import client.xlsx<input type="file" hidden accept=".xlsx" onChange={e => e.target.files && imp(e.target.files[0])} /></label>
@@ -60,13 +60,13 @@ export default function Clients() {
       <div className="card mb-3 border-blue-400 border">
         <div className="flex items-center justify-between mb-2"><b className="text-sm">Editing: {editing.name}</b><button className="badge" onClick={() => setEditing(null)}>Cancel</button></div>
         <div className="grid md:grid-cols-4 gap-2">
-          {(["name","phone","speed","monthlyFee","pppoeProfile","address"] as const).map(k =>
+          {(["name","phone","speed","monthlyFee","pppoeProfile"] as const).map(k =>
             <input key={k} className="input" placeholder={k} value={(editForm as any)[k]} onChange={e => setEditForm({ ...editForm, [k]: e.target.value })} />)}
           <label className="text-xs">Install Date<input type="date" className="input mt-1" value={editForm.installedAt} onChange={e => setEditForm({ ...editForm, installedAt: e.target.value })} /></label>
-          <label className="text-xs">Due Date<input type="date" className="input mt-1" value={editForm.dueDate} disabled={!editing.hasInvoice} onChange={e => setEditForm({ ...editForm, dueDate: e.target.value })} /></label>
+          <label className="text-xs">Due Date<input type="date" className="input mt-1" value={editForm.dueDate} onChange={e => setEditForm({ ...editForm, dueDate: e.target.value })} /></label>
           <button className="btn" onClick={saveEdit}>Save</button>
         </div>
-        {!editing.hasInvoice && <p className="text-xs text-slate-500 mt-2">No invoice for this month yet — Due Date can only be changed after billing creates it (28th).</p>}
+        <p className="text-xs text-slate-500 mt-2">Saving a Due Date creates this month&apos;s invoice (amount = monthly fee, UNPAID) if it doesn&apos;t exist yet.</p>
       </div>
     )}
     <div className="card overflow-auto"><table className="table">

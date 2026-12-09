@@ -31,16 +31,18 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     data.installedAt = d;
   }
   const c = await prisma.client.update({ where: { id: params.id }, data });
-  // Due date lives on the current period's invoice — only update it if that invoice exists.
+  // Due date lives on the current period's invoice: update it, or create it if missing.
   let invoiceUpdated = false;
   if (b.dueDate !== undefined) {
     const d = new Date(b.dueDate);
     if (Number.isNaN(d.getTime())) return NextResponse.json({ error: "invalid dueDate" }, { status: 400 });
-    const inv = await prisma.invoice.findUnique({ where: { clientId_period: { clientId: params.id, period: currentPeriod() } } });
-    if (inv) {
-      await prisma.invoice.update({ where: { id: inv.id }, data: { dueDate: d } });
-      invoiceUpdated = true;
-    }
+    const period = currentPeriod();
+    await prisma.invoice.upsert({
+      where: { clientId_period: { clientId: params.id, period } },
+      create: { clientId: params.id, period, amount: c.monthlyFee, dueDate: d, status: "UNPAID" },
+      update: { dueDate: d }
+    });
+    invoiceUpdated = true;
   }
   return NextResponse.json({ ...c, invoiceUpdated });
 }
