@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { sendSMS, billingSMS, disconnectNoticeSMS } from "@/lib/sms";
+import { sendSMS, billingSMS, dueDateSMS, disconnectNoticeSMS } from "@/lib/sms";
 import { sendEmail, billingHTML, disconnectHTML } from "@/lib/email";
 import { checkCronAuth } from "@/lib/cron-auth";
 export const dynamic = "force-dynamic";
@@ -20,14 +20,21 @@ export async function GET(req: Request) {
   const limit = Number(searchParams.get("limit") ?? 50);
 
   const now = new Date();
+  const today = now.toISOString().slice(0, 10);
   const isDisconnectDay = now.getUTCDate() === Number(process.env.DISCONNECT_NOTICE_DAY ?? 5);
   const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const endOfToday = new Date(startOfToday.getTime() + 86400000);
 
   const invoices = await prisma.invoice.findMany({
     where: {
       client: { status: "ACTIVE" },
       ...(isDisconnectDay
-        ? { OR: [{ status: "OVERDUE" }, { status: "UNPAID", dueDate: { lt: startOfMonth } }] }
+        ? { OR: [
+            { status: "OVERDUE" },
+            { status: "UNPAID", dueDate: { lt: startOfMonth } },
+            { status: "UNPAID", dueDate: { gte: startOfToday, lt: endOfToday } }
+          ] }
         : { status: { in: ["UNPAID", "OVERDUE"] } }),
       ...(period ? { period } : {})
     },
@@ -35,21 +42,23 @@ export async function GET(req: Request) {
     orderBy: { dueDate: "asc" },
     take: limit
   });
-  let sent = 0, failed = 0, skipped = 0;
+  let sent = 0, failed = 0, skipped = 0, dueSent = 0;
   for (const inv of invoices) {
     const c = inv.client;
     const due = inv.dueDate.toISOString().slice(0, 10);
-    const msg = isDisconnectDay
-      ? disconnectNoticeSMS(c.name, inv.amount, inv.period)
-      : billingSMS(c.name, c.speed ?? "plan", inv.amount, inv.period, due);
-    // skip if we already texted this invoice within GAP_DAYS
+    const isDueToday = due === today;
+    const msg = isDueToday
+      ? dueDateSMS(c.name, inv.amount, inv.period, due)
+      : isDisconnectDay
+        ? disconnectNoticeSMS(c.name, inv.amount, inv.period)
+        : billingSMS(c.name, c.speed ?? "plan", inv.amount, inv.period, due);
+    // Due-date SMS bypasses the weekly gap, but never repeats the same message twice.
     const last = await prisma.notificationLog.findFirst({
       where: { invoiceId: inv.id, channel: "SMS", status: "SENT" },
       orderBy: { createdAt: "desc" }
     });
-    if (last && Date.now() - +last.createdAt < GAP_DAYS * 86400000) {
-      if (!isDisconnectDay || last.message === msg) { skipped++; continue; }
-    }
+    const recent = !!last && Date.now() - +last.createdAt < GAP_DAYS * 86400000;
+    if (last && (last.message === msg || (!isDueToday && recent))) { skipped++; continue; }
 
     const sms = await sendSMS(c.phone, msg);
     await prisma.notificationLog.create({ data: {
@@ -58,7 +67,7 @@ export async function GET(req: Request) {
     }});
     if (c.email && process.env.RESEND_API_KEY) {
       const em = isDisconnectDay
-        ? await sendEmail(c.email, `Disconnection Notice ${inv.period} — settle ₱${inv.amount}`, disconnectHTML(c.name, inv.amount, inv.period))
+        ? await sendEmail(c.email, `Grace Period Reminder ${inv.period} — ₱${inv.amount}`, disconnectHTML(c.name, inv.amount, inv.period))
         : await sendEmail(c.email, `Cleantech Billing ${inv.period} — ₱${inv.amount}`, billingHTML(c.name, c.speed ?? "plan", inv.amount, inv.period, due));
       await prisma.notificationLog.create({ data: {
         clientId: c.id, invoiceId: inv.id, channel: "EMAIL", provider: "resend",
@@ -66,6 +75,7 @@ export async function GET(req: Request) {
       }});
     }
     sms.ok ? sent++ : failed++;
+    if (isDueToday && sms.ok) dueSent++;
   }
-  return NextResponse.json({ day: isDisconnectDay ? "disconnect-notice" : "reminder", period: period ?? "any", sent, failed, skipped, total: invoices.length, gapDays: GAP_DAYS });
+  return NextResponse.json({ day: isDisconnectDay ? "disconnect-notice" : "reminder", period: period ?? "any", sent, failed, skipped, dueSent, total: invoices.length, gapDays: GAP_DAYS });
 }

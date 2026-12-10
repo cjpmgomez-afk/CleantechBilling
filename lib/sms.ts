@@ -71,10 +71,17 @@ export function billingSMS(name: string, speed: string, amount: number, period: 
   return `${isp}: Hi ${name}, your bill ₱${amount} for ${period} is due ${due} (end of month). Grace period until the 5th of next month. Pay cash/GCash or call ${contact}. Reply PAID + ref. Thank you!`;
 }
 
+// Sent on the invoice's due date (which can be edited per client)
+export function dueDateSMS(name: string, amount: number, period: string, due: string): string {
+  const isp = process.env.ISP_NAME ?? "Cleantech ICT Solution Inc";
+  const contact = process.env.ISP_CONTACT ?? "09279282207";
+  return `${isp}: Hi ${name}, your ₱${amount} bill for ${period} is due today (${due}). Pay cash/GCash or call ${contact}. Thank you!`;
+}
+
 // Sent on the 5th of the month to clients who still haven't paid a past-due bill
 export function disconnectNoticeSMS(name: string, amount: number, period: string): string {
   const isp = process.env.ISP_NAME ?? "Cleantech ICT Solution Inc";
   const contact = process.env.ISP_CONTACT ?? "09279282207";
   const day = process.env.DISCONNECT_DAY ?? "10";
-  return `${isp}: Hi ${name}, your ₱${amount} bill for ${period} is still unpaid. We did not receive any payment (cash/GCash/Maya). Please settle your balance now to avoid disconnection on the ${day}th of the month. Call ${contact}. Thank you!`;
+  return `${isp}: Hi ${name}, your ₱${amount} bill for ${period} is still unpaid. You have 5 days grace period to make a payment (until the ${day}th). If payment has been done, disregard this message. Pay cash/GCash or call ${contact}. Thank you!`;
 }
