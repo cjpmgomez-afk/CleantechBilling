@@ -26,22 +26,35 @@ export async function GET(req: Request) {
   const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const endOfToday = new Date(startOfToday.getTime() + 86400000);
 
-  const invoices = await prisma.invoice.findMany({
+  // Due-date invoices first, so they can't be pushed out by the daily limit.
+  const dueToday = await prisma.invoice.findMany({
     where: {
       client: { status: "ACTIVE" },
+      status: { in: ["UNPAID", "OVERDUE"] },
+      dueDate: { gte: startOfToday, lt: endOfToday },
+      ...(period ? { period } : {})
+    },
+    include: { client: true },
+    orderBy: { client: { name: "asc" } }
+  });
+  const dueOnly = searchParams.get("dueOnly") === "1";
+  const rest = dueOnly ? [] : await prisma.invoice.findMany({
+    where: {
+      client: { status: "ACTIVE" },
+      id: { notIn: dueToday.map((i) => i.id) },
       ...(isDisconnectDay
         ? { OR: [
             { status: "OVERDUE" },
-            { status: "UNPAID", dueDate: { lt: startOfMonth } },
-            { status: "UNPAID", dueDate: { gte: startOfToday, lt: endOfToday } }
+            { status: "UNPAID", dueDate: { lt: startOfMonth } }
           ] }
         : { status: { in: ["UNPAID", "OVERDUE"] } }),
       ...(period ? { period } : {})
     },
     include: { client: true },
     orderBy: { dueDate: "asc" },
-    take: limit
+    take: Math.max(0, limit - dueToday.length)
   });
+  const invoices = [...dueToday, ...rest].slice(0, limit);
   let sent = 0, failed = 0, skipped = 0, dueSent = 0;
   for (const inv of invoices) {
     const c = inv.client;
